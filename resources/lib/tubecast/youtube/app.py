@@ -124,6 +124,7 @@ class YoutubeCastV1(object):
     def _initial_app_state(self):
         self.current_index = None
         self.screen_id = None
+        self.screen_id_secret = None
         self.lounge_token = None
         self.ofs = 0
         self.has_client = False
@@ -192,12 +193,16 @@ class YoutubeCastV1(object):
         return pairing_code
 
     def _generate_screen_id(self):
-        screen_id = self.session.get(
+        """Obtain a screen ID and the secret that authorizes requests made on its behalf."""
+        screen = self.session.get(
             "{}/api/lounge/pairing/generate_screen_id".format(self.base_url),
+            params={"enable_screen_id_secret_generation": "true"},
             verify=get_setting_as_bool("verify-ssl")
-        )
-        self.screen_id = screen_id.text
+        ).json()
+        self.screen_id = screen["screenId"]
+        self.screen_id_secret = screen["screenIdSecret"]
         logger.debug("Screen ID is: {}".format(self.screen_id))
+        self.bind_vals["screenIdSecret"] = self.screen_id_secret
         return self.screen_id
 
     def _get_lounge_token_batch(self):
@@ -231,6 +236,7 @@ class YoutubeCastV1(object):
                 "app": self.default_screen_app,
                 "pairing_code": pairing_code,
                 "screen_id": self.screen_id,
+                "screenIdSecret": self.screen_id_secret,
                 "screen_name": self.default_screen_name,
                 "device_id": self.default_screen_name
             },
@@ -246,6 +252,7 @@ class YoutubeCastV1(object):
                 "app": self.default_screen_app,
                 "lounge_token": self.lounge_token,
                 "screen_id": self.screen_id,
+                "screenIdSecret": self.screen_id_secret,
                 "screen_name": self.default_screen_name
             },
             verify=get_setting_as_bool("verify-ssl")
